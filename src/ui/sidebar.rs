@@ -1411,10 +1411,23 @@ mod tests {
             .get_mut(&first_terminal_id)
             .unwrap()
             .detected_agent = Some(Agent::Pi);
-        app.terminals
-            .get_mut(&first_terminal_id)
-            .unwrap()
-            .set_agent_name("planner".into());
+        let first_terminal = app.terminals.get_mut(&first_terminal_id).unwrap();
+        first_terminal.set_agent_name("planner".into());
+        let _ = first_terminal.set_agent_metadata(crate::terminal::AgentMetadataReport {
+            source: "test:display".into(),
+            agent_label: None,
+            applies_to_source: None,
+            title: None,
+            display_agent: Some("Pi auth".into()),
+            custom_status: None,
+            state_labels: std::collections::HashMap::new(),
+            clear_title: false,
+            clear_display_agent: false,
+            clear_custom_status: false,
+            clear_state_labels: false,
+            ttl: None,
+            seq: None,
+        });
         app.active = Some(0);
         app.selected = 0;
 

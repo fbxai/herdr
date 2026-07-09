@@ -43,15 +43,16 @@ impl Tab {
             .filter_map(|id| {
                 let pane = self.panes.get(id)?;
                 let terminal = terminals.get(&pane.attached_terminal_id)?;
-                let fallback_agent_label = terminal
-                    .agent_name
-                    .as_deref()
-                    .or_else(|| terminal.effective_agent_label())?
-                    .to_string();
-                let agent_label = terminal
-                    .effective_display_agent()
-                    .unwrap_or_else(|| fallback_agent_label.clone());
                 let presentation = terminal.effective_presentation();
+                let agent_label = if let Some(name) = terminal.agent_name.clone() {
+                    name
+                } else {
+                    let fallback_agent_label = terminal.effective_agent_label()?.to_string();
+                    presentation
+                        .display_agent
+                        .clone()
+                        .unwrap_or(fallback_agent_label)
+                };
                 Some(PaneDetail {
                     pane_id: *id,
                     tab_idx,
@@ -133,6 +134,24 @@ mod tests {
         TerminalState::new(ws.terminal_id(pane_id).unwrap().clone(), "/tmp".into())
     }
 
+    fn set_display_agent(terminal: &mut TerminalState, display_agent: &str) {
+        let _ = terminal.set_agent_metadata(crate::terminal::AgentMetadataReport {
+            source: "test:display".into(),
+            agent_label: None,
+            applies_to_source: None,
+            title: None,
+            display_agent: Some(display_agent.into()),
+            custom_status: None,
+            state_labels: HashMap::new(),
+            clear_title: false,
+            clear_display_agent: false,
+            clear_custom_status: false,
+            clear_state_labels: false,
+            ttl: None,
+            seq: None,
+        });
+    }
+
     #[test]
     fn aggregate_state_all_unknown() {
         let ws = Workspace::test_new("test");
@@ -203,6 +222,51 @@ mod tests {
         let mut terminal = terminal_for_pane(&ws, root_pane);
         terminal.set_detected_state(Some(Agent::Pi), AgentState::Working);
         terminal.set_agent_name("planner".into());
+        terminals.insert(terminal.id.clone(), terminal);
+
+        let labels: Vec<_> = ws
+            .pane_details(&terminals)
+            .into_iter()
+            .map(|detail| (detail.label, detail.agent_label, detail.agent))
+            .collect();
+
+        assert_eq!(
+            labels,
+            vec![("planner".into(), "planner".into(), Some(Agent::Pi))]
+        );
+    }
+
+    #[test]
+    fn pane_details_uses_display_agent_metadata_without_agent_name() {
+        let ws = Workspace::test_new("test");
+        let root_pane = ws.tabs[0].root_pane;
+        let mut terminals = HashMap::new();
+        let mut terminal = terminal_for_pane(&ws, root_pane);
+        terminal.set_detected_state(Some(Agent::Pi), AgentState::Working);
+        set_display_agent(&mut terminal, "Pi auth");
+        terminals.insert(terminal.id.clone(), terminal);
+
+        let labels: Vec<_> = ws
+            .pane_details(&terminals)
+            .into_iter()
+            .map(|detail| (detail.label, detail.agent_label, detail.agent))
+            .collect();
+
+        assert_eq!(
+            labels,
+            vec![("Pi auth".into(), "Pi auth".into(), Some(Agent::Pi))]
+        );
+    }
+
+    #[test]
+    fn pane_details_prefers_agent_name_over_display_agent_metadata() {
+        let ws = Workspace::test_new("test");
+        let root_pane = ws.tabs[0].root_pane;
+        let mut terminals = HashMap::new();
+        let mut terminal = terminal_for_pane(&ws, root_pane);
+        terminal.set_detected_state(Some(Agent::Pi), AgentState::Working);
+        terminal.set_agent_name("planner".into());
+        set_display_agent(&mut terminal, "Pi auth");
         terminals.insert(terminal.id.clone(), terminal);
 
         let labels: Vec<_> = ws
