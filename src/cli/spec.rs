@@ -261,7 +261,12 @@ fn agent_command() -> Command {
                 .about("List agents")
                 .arg(option("output", "FORMAT").value_parser(["table", "json"])),
         )
-        .subcommand(id_command("get", "target", "Show an agent"))
+        .subcommand(
+            Command::new("get")
+                .about("Show an agent")
+                .arg(required("target", "TARGET"))
+                .arg(option("output", "FORMAT").value_parser(["table", "json"])),
+        )
         .subcommand(
             Command::new("read")
                 .about("Read agent terminal output")
@@ -269,22 +274,30 @@ fn agent_command() -> Command {
                 .arg(read_source_option(true))
                 .arg(option("lines", "N"))
                 .arg(text_ansi_format_option())
-                .arg(flag("ansi")),
+                .arg(flag("ansi"))
+                .arg(option("output", "FORMAT").value_parser(["text", "json"])),
         )
         .subcommand(
             Command::new("send")
                 .about("Send text to an agent")
                 .arg(required("target", "TARGET"))
-                .arg(required("text", "TEXT")),
+                .arg(required("text", "TEXT"))
+                .arg(option("output", "FORMAT").value_parser(["json"])),
         )
         .subcommand(
             Command::new("rename")
                 .about("Rename an agent")
                 .arg(required("target", "TARGET"))
                 .arg(Arg::new("name").value_name("NAME"))
-                .arg(flag("clear")),
+                .arg(flag("clear"))
+                .arg(option("output", "FORMAT").value_parser(["table", "json"])),
         )
-        .subcommand(id_command("focus", "target", "Focus an agent"))
+        .subcommand(
+            Command::new("focus")
+                .about("Focus an agent")
+                .arg(required("target", "TARGET"))
+                .arg(option("output", "FORMAT").value_parser(["table", "json"])),
+        )
         .subcommand(
             Command::new("wait")
                 .about("Wait for an agent status")
@@ -308,7 +321,8 @@ fn agent_command() -> Command {
                 .arg(split_option())
                 .arg(env_option())
                 .arg(flag("focus"))
-                .arg(flag("no-focus")),
+                .arg(flag("no-focus"))
+                .arg(option("output", "FORMAT").value_parser(["table", "json"])),
         )
         .subcommand(
             Command::new("explain")
@@ -928,10 +942,22 @@ mod tests {
     }
 
     #[test]
-    fn spec_includes_agent_list_output_values() {
+    fn spec_includes_agent_output_values() {
         let cmd = super::command();
         let list = command_path(&cmd, &["agent", "list"]);
         assert_eq!(option_values(list, "output"), ["table", "json"]);
+        let get = command_path(&cmd, &["agent", "get"]);
+        assert_eq!(option_values(get, "output"), ["table", "json"]);
+        let read = command_path(&cmd, &["agent", "read"]);
+        assert_eq!(option_values(read, "output"), ["text", "json"]);
+        let send = command_path(&cmd, &["agent", "send"]);
+        assert_eq!(option_values(send, "output"), ["json"]);
+        let rename = command_path(&cmd, &["agent", "rename"]);
+        assert_eq!(option_values(rename, "output"), ["table", "json"]);
+        let focus = command_path(&cmd, &["agent", "focus"]);
+        assert_eq!(option_values(focus, "output"), ["table", "json"]);
+        let start = command_path(&cmd, &["agent", "start"]);
+        assert_eq!(option_values(start, "output"), ["table", "json"]);
     }
 
     #[test]

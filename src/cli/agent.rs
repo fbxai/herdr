@@ -432,7 +432,10 @@ fn agent_get(args: &[String]) -> std::io::Result<i32> {
         eprintln!("usage: herdr agent get <target> [--output table|json]");
         return Ok(2);
     };
-    let output = match parse_agent_info_output_args(&args[1..], "usage: herdr agent get <target> [--output table|json]") {
+    let output = match parse_agent_info_output_args(
+        &args[1..],
+        "usage: herdr agent get <target> [--output table|json]",
+    ) {
         Ok(output) => output,
         Err(code) => return Ok(code),
     };
@@ -451,7 +454,10 @@ fn agent_focus(args: &[String]) -> std::io::Result<i32> {
         eprintln!("usage: herdr agent focus <target> [--output table|json]");
         return Ok(2);
     };
-    let output = match parse_agent_info_output_args(&args[1..], "usage: herdr agent focus <target> [--output table|json]") {
+    let output = match parse_agent_info_output_args(
+        &args[1..],
+        "usage: herdr agent focus <target> [--output table|json]",
+    ) {
         Ok(output) => output,
         Err(code) => return Ok(code),
     };
@@ -882,10 +888,6 @@ fn parse_agent_rename_args(args: &[String]) -> Result<(Option<String>, AgentInfo
                 clear = true;
                 index += 1;
             }
-            "help" | "--help" | "-h" => {
-                eprintln!("usage: herdr agent rename <target> <name>|--clear [--output table|json]");
-                return Err(0);
-            }
             value => {
                 name_parts.push(value.to_string());
                 index += 1;
@@ -926,10 +928,6 @@ fn parse_agent_send_args(args: &[String]) -> Result<(String, AgentOkOutput), i32
                     }
                 };
                 index += 2;
-            }
-            "help" | "--help" | "-h" => {
-                eprintln!("usage: herdr agent send <target> <text> [--output json]");
-                return Err(0);
             }
             value => {
                 text_parts.push(value.to_string());
@@ -1085,6 +1083,63 @@ mod tests {
         assert_eq!(
             parse_agent_list_output(&["--output".into(), "json".into()]).unwrap(),
             AgentListOutput::Json
+        );
+    }
+
+    #[test]
+    fn agent_info_output_defaults_to_table() {
+        assert_eq!(
+            parse_agent_info_output_args(
+                &[],
+                "usage: herdr agent get <target> [--output table|json]"
+            )
+            .unwrap(),
+            AgentInfoOutput::Table
+        );
+        assert_eq!(
+            parse_agent_info_output_args(
+                &["--output".into(), "json".into()],
+                "usage: herdr agent get <target> [--output table|json]"
+            )
+            .unwrap(),
+            AgentInfoOutput::Json
+        );
+    }
+
+    #[test]
+    fn agent_rename_args_parse_name_clear_and_output() {
+        assert_eq!(
+            parse_agent_rename_args(&["reviewer".into(), "--output".into(), "json".into()])
+                .unwrap(),
+            (Some("reviewer".into()), AgentInfoOutput::Json)
+        );
+        assert_eq!(
+            parse_agent_rename_args(&["--clear".into()]).unwrap(),
+            (None, AgentInfoOutput::Table)
+        );
+        assert_eq!(
+            parse_agent_rename_args(&["--clear".into(), "--output".into(), "json".into()]).unwrap(),
+            (None, AgentInfoOutput::Json)
+        );
+        assert_eq!(
+            parse_agent_rename_args(&["help".into()]).unwrap(),
+            (Some("help".into()), AgentInfoOutput::Table)
+        );
+    }
+
+    #[test]
+    fn agent_send_args_default_quiet_with_json_option() {
+        assert_eq!(
+            parse_agent_send_args(&["hello".into(), "there".into()]).unwrap(),
+            ("hello there".into(), AgentOkOutput::Quiet)
+        );
+        assert_eq!(
+            parse_agent_send_args(&["hello".into(), "--output".into(), "json".into()]).unwrap(),
+            ("hello".into(), AgentOkOutput::Json)
+        );
+        assert_eq!(
+            parse_agent_send_args(&["help".into()]).unwrap(),
+            ("help".into(), AgentOkOutput::Quiet)
         );
     }
 
