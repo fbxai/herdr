@@ -235,7 +235,7 @@ herdr pane report-metadata <pane_id> \
 ## エージェント
 
 ```bash
-herdr agent list
+herdr agent list [--output table|json]
 herdr agent get <target>
 herdr agent read <target> [--source visible|recent|recent-unwrapped|detection] [--lines N] [--format text|ansi] [--ansi]
 herdr agent send <target> <text>
@@ -249,6 +249,8 @@ herdr agent explain --file PATH --agent LABEL [--json|--verbose]
 ```
 
 エージェントターゲットには、ターミナル ID、一意なエージェント名、検出または報告されたエージェントラベル、レガシーなペイン ID が使えます。名前とラベルはエージェントのアイデンティティです。ターミナル ID とレガシーペイン ID は低レベルな逃げ道です。
+
+`agent list` はデフォルトでテーブルを出力します。生のソケットレスポンスが必要な場合は `--output json` を使います。
 
 `agent read` は解決されたターミナルストリームを読みます。`agent send` はそのストリームにリテラルのテキストを書き込みます。`agent get`、`agent focus`、`agent wait`、`agent attach` は、解決されたターミナルがエージェントのアイデンティティを持つことを要求します。`agent rename` はそのアイデンティティを割り当てられます。
 

@@ -256,7 +256,11 @@ fn notification_command() -> Command {
 fn agent_command() -> Command {
     Command::new("agent")
         .about("Control and inspect agent panes")
-        .subcommand(Command::new("list").about("List agents"))
+        .subcommand(
+            Command::new("list")
+                .about("List agents")
+                .arg(option("output", "FORMAT").value_parser(["table", "json"])),
+        )
         .subcommand(id_command("get", "target", "Show an agent"))
         .subcommand(
             Command::new("read")
@@ -921,6 +925,13 @@ mod tests {
         assert!(values.contains(&"working".to_string()));
         assert!(values.contains(&"blocked".to_string()));
         assert!(!values.contains(&"done".to_string()));
+    }
+
+    #[test]
+    fn spec_includes_agent_list_output_values() {
+        let cmd = super::command();
+        let list = command_path(&cmd, &["agent", "list"]);
+        assert_eq!(option_values(list, "output"), ["table", "json"]);
     }
 
     #[test]

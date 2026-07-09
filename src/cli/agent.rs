@@ -1,9 +1,35 @@
 use std::collections::HashMap;
 
+use unicode_width::UnicodeWidthStr;
+
 use crate::api::schema::{
     AgentReadParams, AgentRenameParams, AgentSendParams, AgentStartParams, AgentStatus,
     AgentTarget, EmptyParams, Method, ReadFormat, ReadSource, Request, Subscription,
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AgentListOutput {
+    Table,
+    Json,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AgentInfoOutput {
+    Table,
+    Json,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AgentReadOutput {
+    Text,
+    Json,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AgentOkOutput {
+    Quiet,
+    Json,
+}
 
 pub(super) fn run_agent_command(args: &[String]) -> std::io::Result<i32> {
     let Some(subcommand) = args.first().map(|arg| arg.as_str()) else {
@@ -269,12 +295,12 @@ fn matched_rule_region_preview<'a>(
 
 fn agent_start(args: &[String]) -> std::io::Result<i32> {
     let Some(name) = args.first() else {
-        eprintln!("usage: herdr agent start <name> [--cwd PATH] [--workspace ID] [--tab ID] [--split right|down] [--env KEY=VALUE] [--focus|--no-focus] -- <argv...>");
+        eprintln!("usage: herdr agent start <name> [--cwd PATH] [--workspace ID] [--tab ID] [--split right|down] [--env KEY=VALUE] [--focus|--no-focus] [--output table|json] -- <argv...>");
         return Ok(2);
     };
 
     let Some(separator) = args.iter().position(|arg| arg == "--") else {
-        eprintln!("usage: herdr agent start <name> [--cwd PATH] [--workspace ID] [--tab ID] [--split right|down] [--env KEY=VALUE] [--focus|--no-focus] -- <argv...>");
+        eprintln!("usage: herdr agent start <name> [--cwd PATH] [--workspace ID] [--tab ID] [--split right|down] [--env KEY=VALUE] [--focus|--no-focus] [--output table|json] -- <argv...>");
         return Ok(2);
     };
     if separator == args.len() - 1 {
@@ -288,6 +314,7 @@ fn agent_start(args: &[String]) -> std::io::Result<i32> {
     let mut split = None;
     let mut focus = false;
     let mut env = HashMap::new();
+    let mut output = AgentInfoOutput::Table;
 
     let mut index = 1;
     while index < separator {
@@ -347,6 +374,20 @@ fn agent_start(args: &[String]) -> std::io::Result<i32> {
                 env.insert(key, value);
                 index += 2;
             }
+            "--output" => {
+                let Some(value) = args.get(index + 1).filter(|_| index + 1 < separator) else {
+                    eprintln!("missing value for --output");
+                    return Ok(2);
+                };
+                output = match parse_agent_info_output(value) {
+                    Ok(output) => output,
+                    Err(message) => {
+                        eprintln!("{message}");
+                        return Ok(2);
+                    }
+                };
+                index += 2;
+            }
             other => {
                 eprintln!("unknown option: {other}");
                 return Ok(2);
@@ -354,7 +395,7 @@ fn agent_start(args: &[String]) -> std::io::Result<i32> {
         }
     }
 
-    super::print_response(&super::send_request(&Request {
+    let response = super::send_request(&Request {
         id: "cli:agent:start".into(),
         method: Method::AgentStart(AgentStartParams {
             name: name.clone(),
@@ -366,55 +407,62 @@ fn agent_start(args: &[String]) -> std::io::Result<i32> {
             argv: args[separator + 1..].to_vec(),
             env,
         }),
-    })?)
+    })?;
+    print_agent_info_response(&response, "agent start failed", output)
 }
 
 fn agent_list(args: &[String]) -> std::io::Result<i32> {
-    if !args.is_empty() {
-        eprintln!("usage: herdr agent list");
-        return Ok(2);
-    }
+    let output = match parse_agent_list_output(args) {
+        Ok(output) => output,
+        Err(code) => return Ok(code),
+    };
 
-    super::print_response(&super::send_request(&Request {
+    let response = super::send_request(&Request {
         id: "cli:agent:list".into(),
         method: Method::AgentList(EmptyParams::default()),
-    })?)
+    })?;
+    if matches!(output, AgentListOutput::Json) {
+        return super::print_response(&response);
+    }
+    print_agent_list_table_response(&response)
 }
 
 fn agent_get(args: &[String]) -> std::io::Result<i32> {
     let Some(target) = args.first() else {
-        eprintln!("usage: herdr agent get <target>");
+        eprintln!("usage: herdr agent get <target> [--output table|json]");
         return Ok(2);
     };
-    if args.len() != 1 {
-        eprintln!("usage: herdr agent get <target>");
-        return Ok(2);
-    }
+    let output = match parse_agent_info_output_args(&args[1..], "usage: herdr agent get <target> [--output table|json]") {
+        Ok(output) => output,
+        Err(code) => return Ok(code),
+    };
 
-    super::print_response(&super::send_request(&Request {
+    let response = super::send_request(&Request {
         id: "cli:agent:get".into(),
         method: Method::AgentGet(AgentTarget {
             target: target.clone(),
         }),
-    })?)
+    })?;
+    print_agent_info_response(&response, "agent get failed", output)
 }
 
 fn agent_focus(args: &[String]) -> std::io::Result<i32> {
     let Some(target) = args.first() else {
-        eprintln!("usage: herdr agent focus <target>");
+        eprintln!("usage: herdr agent focus <target> [--output table|json]");
         return Ok(2);
     };
-    if args.len() != 1 {
-        eprintln!("usage: herdr agent focus <target>");
-        return Ok(2);
-    }
+    let output = match parse_agent_info_output_args(&args[1..], "usage: herdr agent focus <target> [--output table|json]") {
+        Ok(output) => output,
+        Err(code) => return Ok(code),
+    };
 
-    super::print_response(&super::send_request(&Request {
+    let response = super::send_request(&Request {
         id: "cli:agent:focus".into(),
         method: Method::AgentFocus(AgentTarget {
             target: target.clone(),
         }),
-    })?)
+    })?;
+    print_agent_info_response(&response, "agent focus failed", output)
 }
 
 fn agent_attach(args: &[String]) -> std::io::Result<i32> {
@@ -540,46 +588,54 @@ fn resolve_agent_target(target: &str, request_id: &str) -> std::io::Result<serde
 
 fn agent_rename(args: &[String]) -> std::io::Result<i32> {
     let Some(target) = args.first() else {
-        eprintln!("usage: herdr agent rename <target> <name>|--clear");
+        eprintln!("usage: herdr agent rename <target> <name>|--clear [--output table|json]");
         return Ok(2);
     };
     if args.len() < 2 {
-        eprintln!("usage: herdr agent rename <target> <name>|--clear");
+        eprintln!("usage: herdr agent rename <target> <name>|--clear [--output table|json]");
         return Ok(2);
     }
-    let name = if args.len() == 2 && args[1] == "--clear" {
-        None
-    } else {
-        Some(args[1..].join(" "))
+    let (name, output) = match parse_agent_rename_args(&args[1..]) {
+        Ok(parsed) => parsed,
+        Err(code) => return Ok(code),
     };
 
-    super::print_response(&super::send_request(&Request {
+    let response = super::send_request(&Request {
         id: "cli:agent:rename".into(),
         method: Method::AgentRename(AgentRenameParams {
             target: target.clone(),
             name,
         }),
-    })?)
+    })?;
+    print_agent_info_response(&response, "agent rename failed", output)
 }
 
 fn agent_send(args: &[String]) -> std::io::Result<i32> {
-    if args.len() < 2 {
-        eprintln!("usage: herdr agent send <target> <text>");
+    let Some(target) = args.first() else {
+        eprintln!("usage: herdr agent send <target> <text> [--output json]");
         return Ok(2);
-    }
+    };
+    let (text, output) = match parse_agent_send_args(&args[1..]) {
+        Ok(parsed) => parsed,
+        Err(code) => return Ok(code),
+    };
 
-    super::print_response(&super::send_request(&Request {
+    let response = super::send_request(&Request {
         id: "cli:agent:send".into(),
         method: Method::AgentSend(AgentSendParams {
-            target: args[0].clone(),
-            text: args[1..].join(" "),
+            target: target.clone(),
+            text,
         }),
-    })?)
+    })?;
+    if matches!(output, AgentOkOutput::Json) {
+        return super::print_response(&response);
+    }
+    print_ok_response(&response)
 }
 
 fn agent_read(args: &[String]) -> std::io::Result<i32> {
     let Some(target) = args.first() else {
-        eprintln!("usage: herdr agent read <target> [--source visible|recent|recent-unwrapped] [--lines N] [--format text|ansi] [--ansi]");
+        eprintln!("usage: herdr agent read <target> [--source visible|recent|recent-unwrapped] [--lines N] [--format text|ansi] [--ansi] [--output text|json]");
         return Ok(2);
     };
 
@@ -587,6 +643,7 @@ fn agent_read(args: &[String]) -> std::io::Result<i32> {
     let mut lines = None;
     let mut format = ReadFormat::Text;
     let mut strip_ansi = true;
+    let mut output = AgentReadOutput::Text;
 
     let mut index = 1;
     while index < args.len() {
@@ -621,6 +678,20 @@ fn agent_read(args: &[String]) -> std::io::Result<i32> {
                 strip_ansi = false;
                 index += 1;
             }
+            "--output" => {
+                let Some(value) = args.get(index + 1) else {
+                    eprintln!("missing value for --output");
+                    return Ok(2);
+                };
+                output = match parse_agent_read_output(value) {
+                    Ok(output) => output,
+                    Err(message) => {
+                        eprintln!("{message}");
+                        return Ok(2);
+                    }
+                };
+                index += 2;
+            }
             other => {
                 eprintln!("unknown option: {other}");
                 return Ok(2);
@@ -628,7 +699,7 @@ fn agent_read(args: &[String]) -> std::io::Result<i32> {
         }
     }
 
-    super::print_response(&super::send_request(&Request {
+    let response = super::send_request(&Request {
         id: "cli:agent:read".into(),
         method: Method::AgentRead(AgentReadParams {
             target: target.clone(),
@@ -637,7 +708,11 @@ fn agent_read(args: &[String]) -> std::io::Result<i32> {
             format,
             strip_ansi,
         }),
-    })?)
+    })?;
+    if matches!(output, AgentReadOutput::Json) {
+        return super::print_response(&response);
+    }
+    print_agent_read_text_response(&response)
 }
 
 fn agent_wait_status_satisfied(desired: AgentStatus, current: &str) -> bool {
@@ -667,19 +742,398 @@ fn parse_agent_wait_status(value: &str) -> std::io::Result<AgentStatus> {
 
 fn print_agent_help() {
     eprintln!("herdr agent commands:");
-    eprintln!("  herdr agent list");
-    eprintln!("  herdr agent get <target>");
-    eprintln!("  herdr agent read <target> [--source visible|recent|recent-unwrapped] [--lines N] [--format text|ansi] [--ansi]");
-    eprintln!("  herdr agent send <target> <text>");
-    eprintln!("  herdr agent rename <target> <name>|--clear");
-    eprintln!("  herdr agent focus <target>");
+    eprintln!("  herdr agent list [--output table|json]");
+    eprintln!("  herdr agent get <target> [--output table|json]");
+    eprintln!("  herdr agent read <target> [--source visible|recent|recent-unwrapped] [--lines N] [--format text|ansi] [--ansi] [--output text|json]");
+    eprintln!("  herdr agent send <target> <text> [--output json]");
+    eprintln!("  herdr agent rename <target> <name>|--clear [--output table|json]");
+    eprintln!("  herdr agent focus <target> [--output table|json]");
     eprintln!("  herdr agent wait <target> --status <idle|working|blocked|unknown> [--timeout MS]");
     eprintln!("  herdr agent attach <target> [--takeover]");
-    eprintln!("  herdr agent start <name> [--cwd PATH] [--workspace ID] [--tab ID] [--split right|down] [--env KEY=VALUE] [--focus|--no-focus] -- <argv...>");
+    eprintln!("  herdr agent start <name> [--cwd PATH] [--workspace ID] [--tab ID] [--split right|down] [--env KEY=VALUE] [--focus|--no-focus] [--output table|json] -- <argv...>");
     eprintln!("  herdr agent explain <target> [--json]");
     eprintln!("  herdr agent explain --file PATH --agent LABEL [--json]");
     eprintln!("  targets accept terminal ids, unique agent names, detected/reported agent labels, and legacy pane ids");
     eprintln!(
         "  agent send writes literal text; use pane run when you want command text plus Enter"
     );
+}
+
+fn parse_agent_list_output(args: &[String]) -> Result<AgentListOutput, i32> {
+    let mut output = AgentListOutput::Table;
+    let mut index = 0;
+    while index < args.len() {
+        match args[index].as_str() {
+            "--output" => {
+                let Some(value) = args.get(index + 1) else {
+                    eprintln!("missing value for --output");
+                    return Err(2);
+                };
+                output = match value.as_str() {
+                    "table" => AgentListOutput::Table,
+                    "json" => AgentListOutput::Json,
+                    other => {
+                        eprintln!("invalid --output: {other} (expected table or json)");
+                        return Err(2);
+                    }
+                };
+                index += 2;
+            }
+            "help" | "--help" | "-h" => {
+                eprintln!("usage: herdr agent list [--output table|json]");
+                return Err(0);
+            }
+            value if value.starts_with('-') => {
+                eprintln!("unknown option: {value}");
+                return Err(2);
+            }
+            _ => {
+                eprintln!("usage: herdr agent list [--output table|json]");
+                return Err(2);
+            }
+        }
+    }
+    Ok(output)
+}
+
+fn parse_agent_info_output(value: &str) -> Result<AgentInfoOutput, String> {
+    match value {
+        "table" => Ok(AgentInfoOutput::Table),
+        "json" => Ok(AgentInfoOutput::Json),
+        other => Err(format!(
+            "invalid --output: {other} (expected table or json)"
+        )),
+    }
+}
+
+fn parse_agent_info_output_args(args: &[String], usage: &str) -> Result<AgentInfoOutput, i32> {
+    let mut output = AgentInfoOutput::Table;
+    let mut index = 0;
+    while index < args.len() {
+        match args[index].as_str() {
+            "--output" => {
+                let Some(value) = args.get(index + 1) else {
+                    eprintln!("missing value for --output");
+                    return Err(2);
+                };
+                output = match parse_agent_info_output(value) {
+                    Ok(output) => output,
+                    Err(message) => {
+                        eprintln!("{message}");
+                        return Err(2);
+                    }
+                };
+                index += 2;
+            }
+            "help" | "--help" | "-h" => {
+                eprintln!("{usage}");
+                return Err(0);
+            }
+            value if value.starts_with('-') => {
+                eprintln!("unknown option: {value}");
+                return Err(2);
+            }
+            _ => {
+                eprintln!("{usage}");
+                return Err(2);
+            }
+        }
+    }
+    Ok(output)
+}
+
+fn parse_agent_read_output(value: &str) -> Result<AgentReadOutput, String> {
+    match value {
+        "text" => Ok(AgentReadOutput::Text),
+        "json" => Ok(AgentReadOutput::Json),
+        other => Err(format!("invalid --output: {other} (expected text or json)")),
+    }
+}
+
+fn parse_agent_ok_output(value: &str) -> Result<AgentOkOutput, String> {
+    match value {
+        "json" => Ok(AgentOkOutput::Json),
+        other => Err(format!("invalid --output: {other} (expected json)")),
+    }
+}
+
+fn parse_agent_rename_args(args: &[String]) -> Result<(Option<String>, AgentInfoOutput), i32> {
+    let mut output = AgentInfoOutput::Table;
+    let mut clear = false;
+    let mut name_parts = Vec::new();
+    let mut index = 0;
+    while index < args.len() {
+        match args[index].as_str() {
+            "--output" => {
+                let Some(value) = args.get(index + 1) else {
+                    eprintln!("missing value for --output");
+                    return Err(2);
+                };
+                output = match parse_agent_info_output(value) {
+                    Ok(output) => output,
+                    Err(message) => {
+                        eprintln!("{message}");
+                        return Err(2);
+                    }
+                };
+                index += 2;
+            }
+            "--clear" => {
+                clear = true;
+                index += 1;
+            }
+            "help" | "--help" | "-h" => {
+                eprintln!("usage: herdr agent rename <target> <name>|--clear [--output table|json]");
+                return Err(0);
+            }
+            value => {
+                name_parts.push(value.to_string());
+                index += 1;
+            }
+        }
+    }
+
+    if clear && !name_parts.is_empty() {
+        eprintln!("usage: herdr agent rename <target> <name>|--clear [--output table|json]");
+        return Err(2);
+    }
+    if clear {
+        return Ok((None, output));
+    }
+    if name_parts.is_empty() {
+        eprintln!("usage: herdr agent rename <target> <name>|--clear [--output table|json]");
+        return Err(2);
+    }
+    Ok((Some(name_parts.join(" ")), output))
+}
+
+fn parse_agent_send_args(args: &[String]) -> Result<(String, AgentOkOutput), i32> {
+    let mut output = AgentOkOutput::Quiet;
+    let mut text_parts = Vec::new();
+    let mut index = 0;
+    while index < args.len() {
+        match args[index].as_str() {
+            "--output" => {
+                let Some(value) = args.get(index + 1) else {
+                    eprintln!("missing value for --output");
+                    return Err(2);
+                };
+                output = match parse_agent_ok_output(value) {
+                    Ok(output) => output,
+                    Err(message) => {
+                        eprintln!("{message}");
+                        return Err(2);
+                    }
+                };
+                index += 2;
+            }
+            "help" | "--help" | "-h" => {
+                eprintln!("usage: herdr agent send <target> <text> [--output json]");
+                return Err(0);
+            }
+            value => {
+                text_parts.push(value.to_string());
+                index += 1;
+            }
+        }
+    }
+
+    if text_parts.is_empty() {
+        eprintln!("usage: herdr agent send <target> <text> [--output json]");
+        return Err(2);
+    }
+    Ok((text_parts.join(" "), output))
+}
+
+fn print_agent_info_response(
+    response: &serde_json::Value,
+    missing_message: &str,
+    output: AgentInfoOutput,
+) -> std::io::Result<i32> {
+    if matches!(output, AgentInfoOutput::Json) {
+        return super::print_response(response);
+    }
+    if response.get("error").is_some() {
+        eprintln!("{}", serde_json::to_string(response).unwrap());
+        return Ok(1);
+    }
+
+    let agent = &response["result"]["agent"];
+    if !agent.is_object() {
+        eprintln!("{missing_message}: response did not include agent");
+        return Ok(1);
+    }
+    println!("{}", format_agent_list_table(std::slice::from_ref(agent)));
+    Ok(0)
+}
+
+fn print_agent_read_text_response(response: &serde_json::Value) -> std::io::Result<i32> {
+    if response.get("error").is_some() {
+        eprintln!("{}", serde_json::to_string(response).unwrap());
+        return Ok(1);
+    }
+
+    let Some(text) = response["result"]["read"]["text"].as_str() else {
+        eprintln!("agent read failed: response did not include text");
+        return Ok(1);
+    };
+    print!("{text}");
+    Ok(0)
+}
+
+fn print_ok_response(response: &serde_json::Value) -> std::io::Result<i32> {
+    if response.get("error").is_some() {
+        eprintln!("{}", serde_json::to_string(response).unwrap());
+        return Ok(1);
+    }
+    Ok(0)
+}
+
+fn print_agent_list_table_response(response: &serde_json::Value) -> std::io::Result<i32> {
+    if response.get("error").is_some() {
+        eprintln!("{}", serde_json::to_string(response).unwrap());
+        return Ok(1);
+    }
+
+    let Some(agents) = response["result"]["agents"].as_array() else {
+        eprintln!("agent list failed: response did not include agents");
+        return Ok(1);
+    };
+    println!("{}", format_agent_list_table(agents));
+    Ok(0)
+}
+
+fn format_agent_list_table(agents: &[serde_json::Value]) -> String {
+    let headers = ["NAME", "AGENT", "STATUS", "PANE", "TAB", "WORKSPACE", "CWD"];
+    let rows = agents.iter().map(agent_list_table_row).collect::<Vec<_>>();
+    let mut widths = headers.map(|header| header.width());
+    for row in &rows {
+        for (index, cell) in row.iter().enumerate() {
+            widths[index] = widths[index].max(cell.width());
+        }
+    }
+
+    let mut lines = Vec::with_capacity(rows.len() + 1);
+    lines.push(format_agent_list_table_line(&headers, &widths));
+    for row in rows {
+        lines.push(format_agent_list_table_line(&row, &widths));
+    }
+    lines.join("\n")
+}
+
+fn agent_list_table_row(agent: &serde_json::Value) -> [String; 7] {
+    [
+        agent_list_cell(agent["name"].as_str()),
+        agent_list_cell(
+            agent["display_agent"]
+                .as_str()
+                .or_else(|| agent["agent"].as_str()),
+        ),
+        agent_list_cell(agent["agent_status"].as_str()),
+        agent_list_cell(agent["pane_id"].as_str()),
+        agent_list_cell(agent["tab_id"].as_str()),
+        agent_list_cell(agent["workspace_id"].as_str()),
+        agent_list_cell(
+            agent["foreground_cwd"]
+                .as_str()
+                .or_else(|| agent["cwd"].as_str()),
+        ),
+    ]
+}
+
+fn agent_list_cell(value: Option<&str>) -> String {
+    value
+        .filter(|value| !value.is_empty())
+        .unwrap_or("-")
+        .to_string()
+}
+
+fn format_agent_list_table_line<const N: usize>(
+    cells: &[impl AsRef<str>; N],
+    widths: &[usize; N],
+) -> String {
+    let mut line = String::new();
+    for (index, cell) in cells.iter().enumerate() {
+        if index > 0 {
+            line.push_str("  ");
+        }
+        let cell = cell.as_ref();
+        line.push_str(cell);
+        if index + 1 < cells.len() {
+            line.push_str(&" ".repeat(widths[index].saturating_sub(cell.width())));
+        }
+    }
+    line
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn agent_list_output_defaults_to_table() {
+        assert_eq!(
+            parse_agent_list_output(&[]).unwrap(),
+            AgentListOutput::Table
+        );
+        assert_eq!(
+            parse_agent_list_output(&["--output".into(), "table".into()]).unwrap(),
+            AgentListOutput::Table
+        );
+        assert_eq!(
+            parse_agent_list_output(&["--output".into(), "json".into()]).unwrap(),
+            AgentListOutput::Json
+        );
+    }
+
+    #[test]
+    fn agent_list_table_uses_display_and_foreground_fields() {
+        let agents = vec![
+            json!({
+                "name": "api",
+                "agent": "codex",
+                "agent_status": "working",
+                "pane_id": "w1:p1",
+                "tab_id": "w1:t1",
+                "workspace_id": "w1",
+                "cwd": "/repo",
+            }),
+            json!({
+                "agent": "claude",
+                "display_agent": "Claude auth",
+                "agent_status": "done",
+                "pane_id": "w2:p1",
+                "tab_id": "w2:t1",
+                "workspace_id": "w2",
+                "cwd": "/repo/saved",
+                "foreground_cwd": "/repo/live",
+            }),
+        ];
+
+        let table = format_agent_list_table(&agents);
+
+        assert!(table.starts_with("NAME"));
+        assert!(table.contains("api"));
+        assert!(table.contains("codex"));
+        assert!(table.contains("Claude auth"));
+        assert!(table.contains("/repo/live"));
+        assert!(!table.contains("/repo/saved"));
+    }
+
+    #[test]
+    fn agent_list_table_renders_empty_cells_as_dashes() {
+        let agents = vec![json!({
+            "agent_status": "unknown",
+            "pane_id": "w1:p1",
+            "tab_id": "w1:t1",
+            "workspace_id": "w1",
+        })];
+
+        let table = format_agent_list_table(&agents);
+
+        assert!(table.contains("-"));
+        assert!(table.contains("unknown"));
+    }
 }

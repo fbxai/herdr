@@ -235,7 +235,7 @@ herdr pane report-metadata <pane_id> \
 ## 智能体
 
 ```bash
-herdr agent list
+herdr agent list [--output table|json]
 herdr agent get <target>
 herdr agent read <target> [--source visible|recent|recent-unwrapped|detection] [--lines N] [--format text|ansi] [--ansi]
 herdr agent send <target> <text>
@@ -249,6 +249,8 @@ herdr agent explain --file PATH --agent LABEL [--json|--verbose]
 ```
 
 智能体目标可以是终端 ID、唯一的智能体名称、检测到或上报的智能体标签,以及旧式窗格 ID。名称和标签是智能体的身份。终端 ID 和旧式窗格 ID 是底层的逃生舱。
+
+`agent list` 默认输出表格。需要原始 socket 响应时,使用 `--output json`。
 
 `agent read` 读取解析出的终端流。`agent send` 向该流写入字面文本。`agent get`、`agent focus`、`agent wait` 和 `agent attach` 要求解析出的终端具有智能体身份。`agent rename` 可以赋予这个身份。
 
