@@ -29,6 +29,13 @@ fn notification_show(args: &[String]) -> std::io::Result<i32> {
             );
             return Ok(2);
         }
+        Err(NotificationShowArgError::Help) => {
+            eprintln!(
+                "usage: herdr notification show <title> [--body TEXT] [--position top-left|top-right|bottom-left|bottom-right] [--sound none|done|request]"
+            );
+            super::print_global_options_help();
+            return Ok(0);
+        }
         Err(NotificationShowArgError::Message(message)) => {
             eprintln!("{message}");
             return Ok(2);
@@ -44,6 +51,7 @@ fn notification_show(args: &[String]) -> std::io::Result<i32> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum NotificationShowArgError {
     Usage,
+    Help,
     Message(String),
 }
 
@@ -54,7 +62,7 @@ fn parse_notification_show_args(
         return Err(NotificationShowArgError::Usage);
     };
     if matches!(title.as_str(), "help" | "--help" | "-h") {
-        return Err(NotificationShowArgError::Usage);
+        return Err(NotificationShowArgError::Help);
     }
 
     let mut body = None;
@@ -136,6 +144,7 @@ fn print_notification_help() {
     eprintln!(
         "  herdr notification show <title> [--body TEXT] [--position top-left|top-right|bottom-left|bottom-right] [--sound none|done|request]"
     );
+    super::print_global_options_help();
 }
 
 #[cfg(test)]

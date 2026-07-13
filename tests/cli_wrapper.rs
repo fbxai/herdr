@@ -1037,11 +1037,20 @@ fn help_commands_exit_successfully() {
         &["workspace", "-h"],
         &["worktree", "-h"],
         &["tab", "-h"],
+        &["notification", "-h"],
+        &["notification", "show", "-h"],
+        &["agent", "-h"],
+        &["agent", "list", "-h"],
         &["pane", "-h"],
         &["wait", "-h"],
+        &["terminal", "-h"],
         &["session", "-h"],
         &["session", "attach", "-h"],
+        &["terminal", "session", "-h"],
         &["integration", "-h"],
+        &["plugin", "-h"],
+        &["plugin", "action", "-h"],
+        &["plugin", "pane", "-h"],
     ];
 
     for args in help_cases {
@@ -1058,6 +1067,25 @@ fn help_commands_exit_successfully() {
             String::from_utf8_lossy(&output.stderr)
         );
     }
+}
+
+#[test]
+fn subcommand_help_shows_global_session_option() {
+    let output = Command::new(env!("CARGO_BIN_EXE_herdr"))
+        .args(["agent", "--help"])
+        .output()
+        .unwrap();
+
+    assert!(output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("Global options:"),
+        "stderr should include global options: {stderr}"
+    );
+    assert!(
+        stderr.contains("--session <name>"),
+        "stderr should advertise session targeting: {stderr}"
+    );
 }
 
 #[test]

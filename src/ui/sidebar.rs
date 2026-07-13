@@ -1088,13 +1088,15 @@ fn render_agent_detail(
         };
         let agent_style = Style::default().fg(p.overlay0).add_modifier(Modifier::DIM);
 
-        let primary_label =
-            format_agent_panel_primary_label(detail, body.width.saturating_sub(3) as usize);
+        let name_label = detail.agent_label.as_ref().map_or_else(
+            || format_agent_panel_primary_label(detail, body.width.saturating_sub(3) as usize),
+            |agent_label| truncate_end(agent_label, body.width.saturating_sub(3) as usize),
+        );
         let name_line = Line::from(vec![
             Span::styled(" ", Style::default()),
             Span::styled(icon, icon_style),
             Span::styled(" ", Style::default()),
-            Span::styled(primary_label, name_style),
+            Span::styled(name_label, name_style),
         ]);
         frame.render_widget(
             Paragraph::new(name_line).style(row_style),
@@ -1102,14 +1104,14 @@ fn render_agent_detail(
         );
         row_y += 1;
 
+        let workspace_label =
+            format_agent_panel_primary_label(detail, body.width.saturating_sub(3) as usize);
         let mut status_spans = vec![
             Span::styled("   ", Style::default()),
             Span::styled(label, status_style),
         ];
-        if let Some(agent_label) = &detail.agent_label {
-            status_spans.push(Span::styled(" · ", agent_style));
-            status_spans.push(Span::styled(agent_label, agent_style));
-        }
+        status_spans.push(Span::styled(" · ", agent_style));
+        status_spans.push(Span::styled(workspace_label, agent_style));
         if let Some(custom_status) = &detail.custom_status {
             status_spans.push(Span::styled(" · ", agent_style));
             status_spans.push(Span::styled(custom_status.clone(), agent_style));
@@ -1181,6 +1183,12 @@ mod tests {
     use super::*;
     use crate::{detect::Agent, workspace::Workspace};
     use ratatui::{backend::TestBackend, Terminal};
+
+    fn buffer_row_text(buffer: &ratatui::buffer::Buffer, area: Rect, row: u16) -> String {
+        (area.x..area.x + area.width)
+            .map(|x| buffer[(x, row)].symbol())
+            .collect::<String>()
+    }
 
     #[test]
     fn render_sidebar_toggle_draws_expanded_collapse_icon() {
@@ -1326,6 +1334,49 @@ mod tests {
             buffer[(detail_area.x + 2, first_detail_y)].style().fg,
             Some(app.palette.red)
         );
+    }
+
+    #[test]
+    fn expanded_agent_panel_renders_agent_name_before_workspace_context() {
+        let mut app = crate::app::state::AppState::test_new();
+        app.workspaces = vec![Workspace::test_new("AIWorkforce")];
+        app.ensure_test_terminals();
+        let pane = app.workspaces[0].tabs[0].root_pane;
+        let terminal_id = app.workspaces[0].tabs[0].panes[&pane]
+            .attached_terminal_id
+            .clone();
+        let terminal = app.terminals.get_mut(&terminal_id).unwrap();
+        terminal.set_detected_state(Some(Agent::Pi), AgentState::Idle);
+        terminal.set_agent_name("sre".into());
+        app.active = Some(0);
+        app.selected = 0;
+
+        let area = Rect::new(0, 0, 32, 16);
+        let (_, detail_area) = expanded_sidebar_sections(area, app.sidebar_section_split);
+        let body = agent_panel_body_rect(detail_area, false);
+        let mut terminal = Terminal::new(TestBackend::new(area.width, area.height))
+            .expect("test terminal should initialize");
+
+        terminal
+            .draw(|frame| {
+                render_sidebar(
+                    &app,
+                    &TerminalRuntimeRegistry::new(),
+                    frame,
+                    Rect::new(0, 0, area.width, area.height),
+                )
+            })
+            .expect("sidebar should render");
+
+        let buffer = terminal.backend().buffer();
+        let name_row = buffer_row_text(buffer, body, body.y);
+        let status_row = buffer_row_text(buffer, body, body.y + 1);
+
+        assert!(name_row.contains("sre"), "{name_row:?}");
+        assert!(!name_row.contains("AIWorkforce"), "{name_row:?}");
+        assert!(status_row.contains("idle"), "{status_row:?}");
+        assert!(status_row.contains("AIWorkforce"), "{status_row:?}");
+        assert!(!status_row.contains("sre"), "{status_row:?}");
     }
 
     #[cfg(unix)]

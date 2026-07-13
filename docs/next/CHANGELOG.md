@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- CLI subcommand help now shows the global `--session <name>` option so named-session targeting is discoverable from commands such as `herdr agent --help`.
+
 ### Fixed
 - `herdr --remote` now installs remote helper binaries without routing the binary stream through a multiline `/bin/sh -c` command, fixing installs for non-POSIX login shells such as xonsh. (#1203, thanks @nhumrich)
 

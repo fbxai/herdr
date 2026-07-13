@@ -259,6 +259,7 @@ fn print_server_help() {
     eprintln!("  herdr server agent-manifests [--json]  show agent detection manifest status");
     eprintln!("  herdr server update-agent-manifests [--json]  fetch and reload agent detection manifests");
     eprintln!("  herdr server reload-agent-manifests  reload agent detection manifests in the running server");
+    super::print_global_options_help();
 }
 
 #[cfg(test)]
