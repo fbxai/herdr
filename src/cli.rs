@@ -401,7 +401,6 @@ fn session_attach_help(args: &[String]) -> std::io::Result<i32> {
         Some("help" | "--help" | "-h")
     ) {
         eprintln!("usage: herdr session attach <name>");
-        print_global_options_help();
         return Ok(0);
     }
     eprintln!("usage: herdr session attach <name>");
@@ -1163,7 +1162,6 @@ fn print_session_help() {
     eprintln!("  herdr session stop <name> [--json]");
     eprintln!("  herdr session delete <name> [--json]");
     eprintln!("  use 'default' as <name> to target the default session for stop");
-    print_global_options_help();
 }
 
 fn _print_json<T: Serialize>(value: &T) {
