@@ -82,7 +82,6 @@ fn parse_shell(shell: &str) -> Option<Shell> {
 
 fn print_completion_help() {
     eprintln!("usage: herdr completion <{}>", supported_shells_usage());
-    super::print_global_options_help();
 }
 
 #[cfg(test)]

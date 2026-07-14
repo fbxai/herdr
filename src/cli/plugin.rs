@@ -1594,14 +1594,14 @@ fn print_plugin_help() {
     eprintln!("  herdr plugin action <list|invoke>");
     eprintln!("  herdr plugin log list [--plugin ID] [--limit N]");
     eprintln!("  herdr plugin pane <open|focus|close>");
-    super::print_global_options_help();
+    super::print_session_targeting_help();
 }
 
 fn print_plugin_action_help() {
     eprintln!("herdr plugin action commands:");
     eprintln!("  herdr plugin action list [--plugin ID]");
     eprintln!("  herdr plugin action invoke <action_id> [--plugin ID]");
-    super::print_global_options_help();
+    super::print_session_targeting_help();
 }
 
 fn print_plugin_pane_help() {
@@ -1609,7 +1609,7 @@ fn print_plugin_pane_help() {
     eprintln!("  herdr plugin pane open --plugin ID --entrypoint ID [--placement overlay|split|tab|zoomed] [--workspace ID] [--target-pane PANE] [--direction right|down] [--cwd PATH] [--env KEY=VALUE] [--focus|--no-focus]");
     eprintln!("  herdr plugin pane focus <pane_id>");
     eprintln!("  herdr plugin pane close <pane_id>");
-    super::print_global_options_help();
+    super::print_session_targeting_help();
 }
 
 #[cfg(test)]

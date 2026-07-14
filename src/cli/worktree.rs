@@ -292,7 +292,7 @@ fn print_worktree_help() {
         "  herdr worktree open [--workspace ID | --cwd PATH] (--path PATH | --branch NAME) [--label TEXT] [--focus] [--no-focus] [--json]"
     );
     eprintln!("  herdr worktree remove --workspace ID [--force] [--json]");
-    super::print_global_options_help();
+    super::print_session_targeting_help();
 }
 
 fn normalize_path_arg(value: &str) -> std::io::Result<String> {

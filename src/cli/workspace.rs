@@ -157,5 +157,5 @@ fn print_workspace_help() {
     eprintln!("  herdr workspace focus <workspace_id>");
     eprintln!("  herdr workspace rename <workspace_id> <label>");
     eprintln!("  herdr workspace close <workspace_id>");
-    super::print_global_options_help();
+    super::print_session_targeting_help();
 }

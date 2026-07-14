@@ -113,7 +113,7 @@ fn agent_explain(args: &[String]) -> std::io::Result<i32> {
                 eprintln!(
                     "usage: herdr agent explain --file PATH --agent LABEL [--json|--verbose]"
                 );
-                super::print_global_options_help();
+                super::print_session_targeting_help();
                 return Ok(0);
             }
             value if value.starts_with('-') => {
@@ -522,7 +522,7 @@ fn agent_wait(args: &[String]) -> std::io::Result<i32> {
             }
             "help" | "--help" | "-h" => {
                 eprintln!("usage: herdr agent wait <target> --status <idle|working|blocked|unknown> [--timeout MS]");
-                super::print_global_options_help();
+                super::print_session_targeting_help();
                 return Ok(0);
             }
             other => {
@@ -765,7 +765,7 @@ fn print_agent_help() {
     eprintln!(
         "  agent send writes literal text; use pane run when you want command text plus Enter"
     );
-    super::print_global_options_help();
+    super::print_session_targeting_help();
 }
 
 fn parse_agent_list_output(args: &[String]) -> Result<AgentListOutput, i32> {
@@ -790,7 +790,7 @@ fn parse_agent_list_output(args: &[String]) -> Result<AgentListOutput, i32> {
             }
             "help" | "--help" | "-h" => {
                 eprintln!("usage: herdr agent list [--output table|json]");
-                super::print_global_options_help();
+                super::print_session_targeting_help();
                 return Err(0);
             }
             value if value.starts_with('-') => {
@@ -837,7 +837,7 @@ fn parse_agent_info_output_args(args: &[String], usage: &str) -> Result<AgentInf
             }
             "help" | "--help" | "-h" => {
                 eprintln!("{usage}");
-                super::print_global_options_help();
+                super::print_session_targeting_help();
                 return Err(0);
             }
             value if value.starts_with('-') => {

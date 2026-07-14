@@ -172,5 +172,4 @@ fn print_integration_help() {
     eprintln!("  herdr integration uninstall cursor");
     eprintln!("  herdr integration uninstall mastracode");
     eprintln!("  herdr integration status [--outdated-only]");
-    super::print_global_options_help();
 }

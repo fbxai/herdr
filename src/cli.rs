@@ -48,10 +48,12 @@ pub enum CommandOutcome {
     NotCli,
 }
 
-pub(super) fn print_global_options_help() {
+pub(super) fn print_session_targeting_help() {
     eprintln!();
-    eprintln!("Global options:");
-    eprintln!("  --session <name>    Target a named persistent session");
+    eprintln!("Session targeting:");
+    eprintln!(
+        "  --session <name>    Target a named persistent session for session-scoped commands"
+    );
 }
 
 pub fn maybe_run(args: &[String]) -> std::io::Result<CommandOutcome> {
@@ -221,7 +223,6 @@ fn print_channel_help() {
     eprintln!("herdr channel commands:");
     eprintln!("  herdr channel show                  print the configured update channel");
     eprintln!("  herdr channel set <stable|preview>  choose the update channel");
-    print_global_options_help();
 }
 
 fn run_config_command(args: &[String]) -> std::io::Result<i32> {
@@ -502,7 +503,7 @@ fn terminal_session(args: &[String]) -> std::io::Result<i32> {
         Some("help" | "--help" | "-h") => {
             eprintln!("{TERMINAL_SESSION_CONTROL_USAGE}");
             eprintln!("{TERMINAL_SESSION_OBSERVE_USAGE}");
-            print_global_options_help();
+            print_session_targeting_help();
             Ok(0)
         }
         _ => {
@@ -566,7 +567,7 @@ fn parse_terminal_session_options(
         Some("help" | "--help" | "-h")
     ) {
         eprintln!("{usage}");
-        print_global_options_help();
+        print_session_targeting_help();
         return Ok(Err(0));
     }
     let Some(target) = args.first() else {
@@ -602,7 +603,7 @@ fn parse_terminal_session_options(
             }
             "help" | "--help" | "-h" => {
                 eprintln!("{usage}");
-                print_global_options_help();
+                print_session_targeting_help();
                 return Ok(Err(0));
             }
             other => {
@@ -664,7 +665,7 @@ fn terminal_title(args: &[String]) -> std::io::Result<i32> {
         Some("help" | "--help" | "-h") => {
             eprintln!("usage: herdr terminal title set <title>");
             eprintln!("       herdr terminal title clear");
-            print_global_options_help();
+            print_session_targeting_help();
             Ok(0)
         }
         _ => {
@@ -686,7 +687,7 @@ pub(super) fn parse_attach_target(args: &[String], usage: &str) -> Result<(Strin
             "--takeover" => takeover = true,
             "help" | "--help" | "-h" => {
                 eprintln!("{usage}");
-                print_global_options_help();
+                print_session_targeting_help();
                 return Err(0);
             }
             other => {
@@ -1132,7 +1133,6 @@ fn print_session_error(code: &str, message: &str) {
 fn print_config_help() {
     eprintln!("herdr config commands:");
     eprintln!("  herdr config reset-keys  back up config.toml and remove custom keybindings");
-    print_global_options_help();
 }
 
 fn print_terminal_help() {
@@ -1143,7 +1143,7 @@ fn print_terminal_help() {
     eprintln!("  herdr terminal title set <title>");
     eprintln!("  herdr terminal title clear");
     eprintln!("  detach from direct attach with ctrl+b q; send literal ctrl+b with ctrl+b ctrl+b");
-    print_global_options_help();
+    print_session_targeting_help();
 }
 
 fn print_wait_help() {
@@ -1152,7 +1152,7 @@ fn print_wait_help() {
     eprintln!(
         "  herdr wait agent-status <pane_id> --status <idle|working|blocked|done|unknown> [--timeout MS]"
     );
-    print_global_options_help();
+    print_session_targeting_help();
 }
 
 fn print_session_help() {

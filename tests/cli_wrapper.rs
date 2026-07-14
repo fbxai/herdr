@@ -1031,7 +1031,9 @@ fn help_commands_exit_successfully() {
         &["--help"],
         &["api", "-h"],
         &["api", "schema", "-h"],
+        &["channel", "-h"],
         &["completion", "-h"],
+        &["config", "-h"],
         &["status", "-h"],
         &["server", "-h"],
         &["workspace", "-h"],
@@ -1070,22 +1072,59 @@ fn help_commands_exit_successfully() {
 }
 
 #[test]
-fn subcommand_help_shows_global_session_option() {
-    let output = Command::new(env!("CARGO_BIN_EXE_herdr"))
-        .args(["agent", "--help"])
-        .output()
-        .unwrap();
+fn session_scoped_help_shows_session_targeting_option() {
+    for args in [
+        &["agent", "--help"][..],
+        &["agent", "list", "--help"][..],
+        &["api", "--help"][..],
+        &["server", "--help"][..],
+        &["workspace", "--help"][..],
+        &["plugin", "--help"][..],
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_herdr"))
+            .args(args)
+            .output()
+            .unwrap();
 
-    assert!(output.status.success());
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(
-        stderr.contains("Global options:"),
-        "stderr should include global options: {stderr}"
-    );
-    assert!(
-        stderr.contains("--session <name>"),
-        "stderr should advertise session targeting: {stderr}"
-    );
+        assert!(output.status.success());
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("Session targeting:"),
+            "herdr {} should include session targeting: {stderr}",
+            args.join(" ")
+        );
+        assert!(
+            stderr.contains("--session <name>"),
+            "herdr {} should advertise session targeting: {stderr}",
+            args.join(" ")
+        );
+    }
+}
+
+#[test]
+fn non_session_scoped_help_omits_session_targeting_option() {
+    for args in [
+        &["session", "--help"][..],
+        &["session", "attach", "--help"][..],
+        &["api", "schema", "--help"][..],
+        &["channel", "--help"][..],
+        &["completion", "--help"][..],
+        &["config", "--help"][..],
+        &["integration", "--help"][..],
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_herdr"))
+            .args(args)
+            .output()
+            .unwrap();
+
+        assert!(output.status.success());
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            !stderr.contains("Session targeting:"),
+            "herdr {} should not include session targeting: {stderr}",
+            args.join(" ")
+        );
+    }
 }
 
 #[test]

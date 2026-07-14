@@ -33,7 +33,7 @@ fn notification_show(args: &[String]) -> std::io::Result<i32> {
             eprintln!(
                 "usage: herdr notification show <title> [--body TEXT] [--position top-left|top-right|bottom-left|bottom-right] [--sound none|done|request]"
             );
-            super::print_global_options_help();
+            super::print_session_targeting_help();
             return Ok(0);
         }
         Err(NotificationShowArgError::Message(message)) => {
@@ -144,7 +144,7 @@ fn print_notification_help() {
     eprintln!(
         "  herdr notification show <title> [--body TEXT] [--position top-left|top-right|bottom-left|bottom-right] [--sound none|done|request]"
     );
-    super::print_global_options_help();
+    super::print_session_targeting_help();
 }
 
 #[cfg(test)]

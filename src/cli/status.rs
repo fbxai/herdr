@@ -328,5 +328,5 @@ fn print_status_help() {
     eprintln!("  herdr status [--json]         show local client and running server status");
     eprintln!("  herdr status server [--json]  show running server status");
     eprintln!("  herdr status client [--json]  show local client binary status");
-    super::print_global_options_help();
+    super::print_session_targeting_help();
 }

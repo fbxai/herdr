@@ -100,12 +100,11 @@ fn print_api_help() {
     eprintln!("herdr api commands:");
     eprintln!("  herdr api snapshot");
     eprintln!("  herdr api schema [--json | --output PATH]");
-    super::print_global_options_help();
+    super::print_session_targeting_help();
 }
 
 fn print_api_schema_help() {
     eprintln!("usage: herdr api schema [--json | --output PATH]");
-    super::print_global_options_help();
 }
 
 #[cfg(test)]
